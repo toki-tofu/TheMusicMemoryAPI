@@ -1,6 +1,7 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
 }
 
 datasource db {
@@ -8,6 +9,7 @@ datasource db {
 }
 
 model User {
+  // Compte applicatif : l'identifiant numerique reste interne; login et e-mail sont uniques.
   id            Int         @id @default(autoincrement())
   login         String      @unique
   recoveryEmail String      @unique
@@ -18,6 +20,7 @@ model User {
 }
 
 model ExternalAlbum {
+  // Stocke uniquement l'identifiant fourni par l'API musicale publique.
   albumId   String      @id
   users     UserAlbum[]
   createdAt DateTime    @default(now())
@@ -25,6 +28,7 @@ model ExternalAlbum {
 }
 
 model UserAlbum {
+  // Association utilisateur-album : une seule entree par couple.
   userId    Int
   albumId   String
   rating    Int?

@@ -1,53 +1,73 @@
-# React + TypeScript + Vite
+# TheMusicMemory
 
-## Base de données Prisma
+## Base de donnees
 
-La base SQLite est définie dans [`prisma/schema.prisma`](prisma/schema.prisma).
-Elle contient :
+Le schema Prisma est dans [`prisma/schema.prisma`](prisma/schema.prisma). En
+production comme en local, les donnees sont dans Cloudflare D1. Les migrations
+SQL utilisees par Wrangler sont dans `migrations`.
 
-- `User` : identifiant utilisateur, login, e-mail de récupération et mot de passe ;
-- `ExternalAlbum` : uniquement l'identifiant d'album fourni par l'API externe ;
-- `UserAlbum` : table d'association entre utilisateurs et albums, avec une note
-  personnelle de 1 à 5.
+La base contient :
 
-`UserAlbum` utilise une clé primaire composite `(userId, albumId)` et ne possède
-pas d'identifiant `id` artificiel. Les artistes, les morceaux séparés et leurs
-métadonnées ne sont pas sauvegardés.
+- `User` : identifiant, login, e-mail de recuperation et mot de passe hache ;
+- `ExternalAlbum` : identifiant d'album provenant de l'API musicale ;
+- `UserAlbum` : association personnelle entre un compte et un album, avec une
+  note de 1 a 5.
 
-Commandes Prisma :
+`UserAlbum` utilise la cle composite `(userId, albumId)`. Les informations
+musicales externes ne sont pas dupliquees dans la base.
+
+## Tester l'API en local
+
+Installe Bun et Node.js 22.12 ou plus recent (requis par Wrangler), puis :
 
 ```bash
+bun install
 bun run db:generate
-bun run db:migrate
+copy .dev.vars.example .dev.vars
+bun run db:migrate:local
+bun run api
 ```
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+L'API locale est disponible sur `http://localhost:8787`. Le fichier `.dev.vars`
+contient les valeurs locales des secrets et ne doit pas etre publie. La base
+D1 locale est conservee sous `.wrangler/`.
 
-Currently, two official plugins are available:
+## Deployer l'API sur Cloudflare Workers
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Cree une base D1 nommee `themusicmemory-db` dans le tableau de bord Cloudflare.
+2. Remplace `database_id` dans `wrangler.jsonc` par l'identifiant de cette base.
+3. Dans un terminal connecte au compte Cloudflare, applique la migration et
+   enregistre les secrets :
 
-## React Compiler
+   ```bash
+   bun run db:migrate:remote
+   node node_modules/wrangler/bin/wrangler.js secret put APP_API_KEY
+   node node_modules/wrangler/bin/wrangler.js secret put JWT_SECRET
+   node node_modules/wrangler/bin/wrangler.js secret put CORS_ORIGIN
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+   `APP_API_KEY` est utilisee uniquement par le serveur PHP et doit rester
+   secrete. `JWT_SECRET` doit aussi etre une valeur aleatoire longue.
+   `CORS_ORIGIN` doit etre l'origine Pages exacte du site, par exemple
+   `https://mon-site.pages.dev`.
+4. Publie l'API avec `bun run api:deploy`.
 
-## Expanding the Oxlint configuration
+`GET /health` est public. Toutes les autres routes necessitent l'en-tete
+`X-API-Key`, utilise cote serveur PHP uniquement. En plus de cette cle,
+`/me` et `/me/albums` necessitent le JWT propre a l'utilisateur :
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```text
+X-API-Key: <cle-secrete-du-serveur>
+Authorization: Bearer <token>
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Les routes sont `POST /signup`, `POST /signin`, `GET/PATCH/DELETE /me` et
+`GET/POST/PATCH/DELETE /me/albums`. Le navigateur ne doit jamais recevoir
+`APP_API_KEY` ou `JWT_SECRET` ; le serveur PHP appelle l'API et transmet le JWT
+de l'utilisateur aux routes privees.
+
+## Relier le site PHP
+
+L'interface du site est geree dans son propre projet PHP. Ce depot ne contient
+que l'API TypeScript ; le serveur PHP doit l'appeler avec `X-API-Key`, puis
+transmettre le JWT de l'utilisateur pour les routes privees.

@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import type { NextFunction, Response } from "express";
 import { expressjwt } from "express-jwt";
 import type { Request as AuthRequest } from "express-jwt";
@@ -6,7 +7,7 @@ import { prisma } from "../db";
 export const authenticate = [
   // Verifie la signature du Jeton avant d'autoriser une route protegee.
   expressjwt({
-    secret: process.env.JWT_SECRET ?? "",
+    secret: env.JWT_SECRET,
     algorithms: ["HS256"],
   }),
   async (req: AuthRequest, res: Response, next: NextFunction) => {

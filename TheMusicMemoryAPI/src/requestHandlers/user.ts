@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import validator from "validator";
@@ -6,7 +7,7 @@ import type { Request as AuthRequest } from "express-jwt";
 import { prisma } from "../db";
 
 function publicUser(user: { id: number; login: string; recoveryEmail: string }) {
-  // Ne retourne jamais le mot de passe hash du modele.
+  // Cette projection empeche l'envoi du mot de passe hash aux clients.
   return {
     id: user.id,
     login: user.login,
@@ -15,6 +16,7 @@ function publicUser(user: { id: number; login: string; recoveryEmail: string }) 
 }
 
 export async function signup(req: Request, res: Response) {
+  // Cree le compte apres validation des champs et hachage du mot de passe.
   const { login, recoveryEmail, password } = req.body as {
     login?: unknown;
     recoveryEmail?: unknown;
@@ -65,6 +67,7 @@ export async function signup(req: Request, res: Response) {
 }
 
 export async function signin(req: Request, res: Response) {
+  // Verifie les identifiants puis retourne un JWT portant l'identifiant utilisateur.
   const { login, password } = req.body as {
     login?: unknown;
     password?: unknown;
@@ -82,7 +85,7 @@ export async function signin(req: Request, res: Response) {
     return res.status(401).json({ message: "Invalid login or password" });
   }
 
-  const secret = process.env.JWT_SECRET;
+  const secret = env.JWT_SECRET;
   if (!secret) {
     return res.status(500).json({ message: "JWT_SECRET is not configured" });
   }
@@ -98,6 +101,7 @@ export async function signin(req: Request, res: Response) {
 }
 
 export async function me(req: AuthRequest, res: Response) {
+  // Retourne uniquement les informations publiques associees au token valide.
   const authUser = req.auth as { id: number } | undefined;
   if (!authUser) {
     return res.status(401).json({ message: "Unauthenticated" });
@@ -115,6 +119,7 @@ export async function me(req: AuthRequest, res: Response) {
 }
 
 export async function updateMe(req: AuthRequest, res: Response) {
+  // Permet de modifier l'e-mail de recuperation ou le mot de passe du compte courant.
   const authUser = req.auth as { id: number } | undefined;
   if (!authUser) {
     return res.status(401).json({ message: "Unauthenticated" });
@@ -165,6 +170,7 @@ export async function updateMe(req: AuthRequest, res: Response) {
 }
 
 export async function deleteMe(req: AuthRequest, res: Response) {
+  // Supprime le compte, les associations sont retirees grace au ON DELETE CASCADE.
   const authUser = req.auth as { id: number } | undefined;
   if (!authUser) {
     return res.status(401).json({ message: "Unauthenticated" });
