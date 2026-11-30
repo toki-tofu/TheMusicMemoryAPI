@@ -32,21 +32,20 @@ uniquement sur l'utilisateur identifié par ce JWT.
 
 | Methode | Route | Authentification | Corps JSON |
 | --- | --- | --- | --- |
-| `POST` | `/signup` | `X-API-Key` | `{"login":"...", "recoveryEmail":"...", "password":"..."}` |
+| `POST` | `/signup` | `X-API-Key` | `{"login":"...", "password":"..."}` |
 | `POST` | `/signin` | `X-API-Key` | `{"login":"...", "password":"..."}` |
 | `GET` | `/me` | `X-API-Key` + JWT | Aucun |
-| `PATCH` | `/me` | `X-API-Key` + JWT | Un ou les deux champs modifiables : `recoveryEmail`, `password` |
+| `PATCH` | `/me` | `X-API-Key` + JWT | `{"password":"..."}` |
 | `DELETE` | `/me` | `X-API-Key` + JWT | Aucun |
 
 - `POST /signup` cree un compte et renvoie `201` avec `{ "user": ... }`.
-  Le login doit faire de 3 a 100 caracteres, l'adresse doit etre valide et le
-  mot de passe faire de 8 a 100 caracteres. Le mot de passe est haché avant
-  d'etre stocké. Cette route ne renvoie pas de JWT; appelez ensuite `/signin`.
+  Le login doit faire de 3 a 100 caracteres et le mot de passe de 8 a 100
+  caracteres. Le mot de passe est haché avant d'etre stocké. Cette route ne
+  renvoie pas de JWT; appelez ensuite `/signin`.
 - `POST /signin` renvoie `200` avec `{ "user": ..., "token": "..." }` si les
   identifiants sont valides.
 - `GET /me` renvoie les informations du compte courant, sans le mot de passe.
-- `PATCH /me` accepte `recoveryEmail`, `password`, ou les deux. Le login ne peut
-  pas etre modifie par cette route.
+- `PATCH /me` permet de modifier le mot de passe.
 - `DELETE /me` supprime le compte et ses associations d'albums; renvoie `204`.
 
 ### Bibliotheque d'albums
@@ -75,15 +74,14 @@ uniquement sur l'utilisateur identifié par ce JWT.
 - `401 Unauthorized` : cle API ou JWT manquant/invalide, ou mauvais login/mot
   de passe.
 - `404 Not Found` : album absent de la bibliotheque de l'utilisateur.
-- `409 Conflict` : login ou adresse e-mail deja utilise.
+- `409 Conflict` : login deja utilise.
 - `500 Internal Server Error` : erreur interne du serveur ou de la base. Les
   routes qui attendent un corps JSON doivent en recevoir un; un corps totalement
   absent peut actuellement provoquer cette reponse.
 
 ## Donnees actuellement gérées
 
-- `User` : identifiant interne, login, adresse e-mail de recuperation et mot de
-  passe hache.
+- `User` : identifiant interne, login et mot de passe hache.
 - `ExternalAlbum` : identifiant d'album fourni par une API musicale externe.
 - `UserAlbum` : association entre un compte et un album, avec sa note
   personnelle de 1 a 5.

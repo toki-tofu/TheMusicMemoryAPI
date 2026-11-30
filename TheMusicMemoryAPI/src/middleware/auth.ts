@@ -22,7 +22,6 @@ export const authenticate = [
       select: {
         id: true,
         login: true,
-        recoveryEmail: true,
       },
     });
 

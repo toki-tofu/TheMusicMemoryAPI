@@ -9,14 +9,13 @@ datasource db {
 }
 
 model User {
-  // Compte applicatif : l'identifiant numerique reste interne; login et e-mail sont uniques.
-  id            Int         @id @default(autoincrement())
-  login         String      @unique
-  recoveryEmail String      @unique
-  password      String
-  albums        UserAlbum[]
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  // Compte applicatif : l'identifiant numerique reste interne et le login est unique.
+  id        Int         @id @default(autoincrement())
+  login     String      @unique
+  password  String
+  albums    UserAlbum[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 }
 
 model ExternalAlbum {
