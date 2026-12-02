@@ -1,3 +1,5 @@
 APP_API_KEY="replace-with-a-local-test-key"
 JWT_SECRET="replace-with-a-long-random-secret"
 CORS_ORIGIN="http://localhost:5173"
+# Optionnel : cle 32 octets en base64 ou 64 caracteres hexadecimaux pour le chiffrement applicatif
+# ENCRYPTION_KEY="replace-with-a-32-byte-base64-or-64-hex-key"

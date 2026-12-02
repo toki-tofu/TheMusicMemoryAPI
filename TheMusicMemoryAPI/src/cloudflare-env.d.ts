@@ -5,6 +5,7 @@ declare namespace Cloudflare {
     APP_API_KEY: string;
     DB: D1Database;
     CORS_ORIGIN: string;
+    ENCRYPTION_KEY?: string;
     JWT_SECRET: string;
   }
 }

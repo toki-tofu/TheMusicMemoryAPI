@@ -1,6 +1,27 @@
 import type { Response } from "express";
 import type { Request as AuthRequest } from "express-jwt";
 import { prisma } from "../db";
+import type { Prisma } from "../generated/prisma/client";
+import {
+  isPlainObject,
+  validateAlbumId,
+  validateRating,
+} from "../utils/validation";
+
+const USER_ALBUM_SELECT = {
+  userId: true,
+  albumId: true,
+  rating: true,
+  createdAt: true,
+  updatedAt: true,
+  album: {
+    select: {
+      albumId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
+} satisfies Prisma.UserAlbumSelect;
 
 function authenticatedUserId(req: AuthRequest): number | null {
   // express-jwt place les informations du token dans req.auth.
@@ -17,7 +38,7 @@ export async function getMyAlbums(req: AuthRequest, res: Response) {
 
   const albums = await prisma.userAlbum.findMany({
     where: { userId },
-    include: { album: true },
+    select: USER_ALBUM_SELECT,
     orderBy: { createdAt: "desc" },
   });
 
@@ -31,29 +52,30 @@ export async function saveAlbum(req: AuthRequest, res: Response) {
     return res.status(401).json({ message: "Unauthenticated" });
   }
 
-  const { albumId, rating } = req.body as {
-    albumId?: unknown;
-    rating?: unknown;
-  };
-
-  if (typeof albumId !== "string" || albumId.trim().length === 0 || albumId.length > 255) {
-    return res.status(400).json({ message: "A valid albumId is required" });
+  if (!isPlainObject(req.body)) {
+    return res.status(400).json({ message: "JSON object body is required" });
   }
 
-  if (rating !== undefined && (
-    typeof rating !== "number" ||
-    !Number.isInteger(rating) ||
-    rating < 1 ||
-    rating > 5
-  )) {
-    return res.status(400).json({ message: "Rating must be an integer between 1 and 5" });
+  const albumIdResult = validateAlbumId(req.body.albumId);
+  if (!albumIdResult.ok) {
+    return res.status(400).json({ message: albumIdResult.message });
+  }
+
+  let ratingValue: number | undefined;
+  if (req.body.rating !== undefined) {
+    const ratingResult = validateRating(req.body.rating);
+    if (!ratingResult.ok) {
+      return res.status(400).json({ message: ratingResult.message });
+    }
+    ratingValue = ratingResult.value;
   }
 
   await prisma.externalAlbum.upsert({
     // L'album externe est cree une seule fois; ses metadonnees ne sont pas copiees.
-    where: { albumId: albumId.trim() },
-    create: { albumId: albumId.trim() },
+    where: { albumId: albumIdResult.value },
+    create: { albumId: albumIdResult.value },
     update: {},
+    select: { albumId: true },
   });
 
   const album = await prisma.userAlbum.upsert({
@@ -61,18 +83,18 @@ export async function saveAlbum(req: AuthRequest, res: Response) {
     where: {
       userId_albumId: {
         userId,
-        albumId: albumId.trim(),
+        albumId: albumIdResult.value,
       },
     },
     create: {
       userId,
-      albumId: albumId.trim(),
-      rating: typeof rating === "number" ? rating : null,
+      albumId: albumIdResult.value,
+      rating: ratingValue ?? null,
     },
     update: {
-      rating: typeof rating === "number" ? rating : undefined,
+      rating: ratingValue,
     },
-    include: { album: true },
+    select: USER_ALBUM_SELECT,
   });
 
   return res.status(201).json({ album });
@@ -85,28 +107,27 @@ export async function rateAlbum(req: AuthRequest, res: Response) {
     return res.status(401).json({ message: "Unauthenticated" });
   }
 
-  const albumId = typeof req.params.albumId === "string" ? req.params.albumId : "";
-  if (!albumId) {
-    return res.status(400).json({ message: "A valid albumId is required" });
+  const albumIdResult = validateAlbumId(req.params.albumId);
+  if (!albumIdResult.ok) {
+    return res.status(400).json({ message: albumIdResult.message });
   }
-  const { rating } = req.body as { rating?: unknown };
 
-  if (
-    typeof rating !== "number" ||
-    !Number.isInteger(rating) ||
-    rating < 1 ||
-    rating > 5
-  ) {
-    return res.status(400).json({ message: "Rating must be an integer between 1 and 5" });
+  if (!isPlainObject(req.body)) {
+    return res.status(400).json({ message: "JSON object body is required" });
+  }
+
+  const ratingResult = validateRating(req.body.rating);
+  if (!ratingResult.ok) {
+    return res.status(400).json({ message: ratingResult.message });
   }
 
   try {
     const album = await prisma.userAlbum.update({
       where: {
-        userId_albumId: { userId, albumId },
+        userId_albumId: { userId, albumId: albumIdResult.value },
       },
-      data: { rating },
-      include: { album: true },
+      data: { rating: ratingResult.value },
+      select: USER_ALBUM_SELECT,
     });
     return res.json({ album });
   } catch (error) {
@@ -129,16 +150,17 @@ export async function removeAlbum(req: AuthRequest, res: Response) {
     return res.status(401).json({ message: "Unauthenticated" });
   }
 
-  const albumId = typeof req.params.albumId === "string" ? req.params.albumId : "";
-  if (!albumId) {
-    return res.status(400).json({ message: "A valid albumId is required" });
+  const albumIdResult = validateAlbumId(req.params.albumId);
+  if (!albumIdResult.ok) {
+    return res.status(400).json({ message: albumIdResult.message });
   }
 
   try {
     await prisma.userAlbum.delete({
       where: {
-        userId_albumId: { userId, albumId },
+        userId_albumId: { userId, albumId: albumIdResult.value },
       },
+      select: { userId: true, albumId: true },
     });
     return res.status(204).send();
   } catch (error) {
