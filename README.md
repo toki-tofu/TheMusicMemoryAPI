@@ -67,6 +67,17 @@ uniquement sur l'utilisateur identifié par ce JWT.
 - `DELETE /me/albums/:albumId` retire l'association de la bibliotheque de
   l'utilisateur, sans supprimer l'album partage. La reponse est `204`.
 
+### Limites de requetes
+
+Toutes les routes protegees par `X-API-Key` sont soumises a un rate limiting par
+adresse IP (stocke dans Cloudflare D1) avec les en-tetes `RateLimit-Limit`,
+`RateLimit-Remaining` et `RateLimit-Reset` :
+
+- Global API (apres verification `X-API-Key`) : **120 requetes / minute** ;
+- `POST /signup` : **5 tentatives / 15 minutes** ;
+- `POST /signin` : **10 tentatives / 15 minutes** ;
+- `PATCH /me` et `DELETE /me` : **10 requetes / 15 minutes**.
+
 ### Reponses d'erreur courantes
 
 - `400 Bad Request` : champs manquants ou invalides, note hors de l'intervalle
