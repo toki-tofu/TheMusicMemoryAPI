@@ -5,7 +5,11 @@ import cors from "cors";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { authenticate } from "./middleware/auth";
-import { createRateLimiter } from "./middleware/rateLimit";
+import {
+  createRateLimiter,
+  resolveIpAndLoginKey,
+  resolveUserOrIpKey,
+} from "./middleware/rateLimit";
 import { requireAppKey } from "./middleware/requireAppKey";
 import * as album from "./requestHandlers/album";
 import * as user from "./requestHandlers/user";
@@ -35,7 +39,21 @@ if (!env.APP_API_KEY) {
 const globalRateLimiter = createRateLimiter({
   prefix: "api-global",
   windowMs: ONE_MINUTE_MS,
+  maxRequests: 300,
+});
+
+const authenticatedUserRateLimiter = createRateLimiter({
+  prefix: "api-user",
+  windowMs: ONE_MINUTE_MS,
   maxRequests: 120,
+  keyGenerator: resolveUserOrIpKey,
+});
+
+const signupIpRateLimiter = createRateLimiter({
+  prefix: "auth-signup-ip",
+  windowMs: FIFTEEN_MINUTES_MS,
+  maxRequests: 50,
+  message: "Too many signup attempts from this network, please try again later",
 });
 
 const signupRateLimiter = createRateLimiter({
@@ -43,6 +61,14 @@ const signupRateLimiter = createRateLimiter({
   windowMs: FIFTEEN_MINUTES_MS,
   maxRequests: 5,
   message: "Too many signup attempts, please try again later",
+  keyGenerator: resolveIpAndLoginKey,
+});
+
+const signinIpRateLimiter = createRateLimiter({
+  prefix: "auth-signin-ip",
+  windowMs: FIFTEEN_MINUTES_MS,
+  maxRequests: 100,
+  message: "Too many signin attempts from this network, please try again later",
 });
 
 const signinRateLimiter = createRateLimiter({
@@ -50,6 +76,7 @@ const signinRateLimiter = createRateLimiter({
   windowMs: FIFTEEN_MINUTES_MS,
   maxRequests: 10,
   message: "Too many signin attempts, please try again later",
+  keyGenerator: resolveIpAndLoginKey,
 });
 
 const accountMutationRateLimiter = createRateLimiter({
@@ -57,6 +84,7 @@ const accountMutationRateLimiter = createRateLimiter({
   windowMs: FIFTEEN_MINUTES_MS,
   maxRequests: 10,
   message: "Too many account modification attempts, please try again later",
+  keyGenerator: resolveUserOrIpKey,
 });
 
 app.use((_req, res, next) => {
@@ -91,19 +119,31 @@ app.get("/health", (_req, res) => {
 app.use(requireAppKey);
 app.use(globalRateLimiter);
 
-app.post("/signup", signupRateLimiter, user.signup);
-app.post("/signin", signinRateLimiter, user.signin);
+app.post("/signup", signupIpRateLimiter, signupRateLimiter, user.signup);
+app.post("/signin", signinIpRateLimiter, signinRateLimiter, user.signin);
 
 // Routes du compte courant : elles exigent un JWT valide.
-app.get("/me", authenticate, user.me);
-app.patch("/me", accountMutationRateLimiter, authenticate, user.updateMe);
-app.delete("/me", accountMutationRateLimiter, authenticate, user.deleteMe);
+app.get("/me", authenticate, authenticatedUserRateLimiter, user.me);
+app.patch(
+  "/me",
+  authenticate,
+  authenticatedUserRateLimiter,
+  accountMutationRateLimiter,
+  user.updateMe,
+);
+app.delete(
+  "/me",
+  authenticate,
+  authenticatedUserRateLimiter,
+  accountMutationRateLimiter,
+  user.deleteMe,
+);
 
 // Routes de la bibliotheque personnelle d'albums : elles exigent aussi un JWT valide.
-app.get("/me/albums", authenticate, album.getMyAlbums);
-app.post("/me/albums", authenticate, album.saveAlbum);
-app.patch("/me/albums/:albumId", authenticate, album.rateAlbum);
-app.delete("/me/albums/:albumId", authenticate, album.removeAlbum);
+app.get("/me/albums", authenticate, authenticatedUserRateLimiter, album.getMyAlbums);
+app.post("/me/albums", authenticate, authenticatedUserRateLimiter, album.saveAlbum);
+app.patch("/me/albums/:albumId", authenticate, authenticatedUserRateLimiter, album.rateAlbum);
+app.delete("/me/albums/:albumId", authenticate, authenticatedUserRateLimiter, album.removeAlbum);
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (typeof error === "object" && error !== null) {
