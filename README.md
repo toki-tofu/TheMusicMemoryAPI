@@ -69,14 +69,15 @@ uniquement sur l'utilisateur identifié par ce JWT.
 
 ### Limites de requetes
 
-Toutes les routes protegees par `X-API-Key` sont soumises a un rate limiting par
-adresse IP (stocke dans Cloudflare D1) avec les en-tetes `RateLimit-Limit`,
+Toutes les routes protegees par `X-API-Key` sont soumises a un rate limiting
+(stocke dans Cloudflare D1) avec les en-tetes `RateLimit-Limit`,
 `RateLimit-Remaining` et `RateLimit-Reset` :
 
-- Global API (apres verification `X-API-Key`) : **120 requetes / minute** ;
-- `POST /signup` : **5 tentatives / 15 minutes** ;
-- `POST /signin` : **10 tentatives / 15 minutes** ;
-- `PATCH /me` et `DELETE /me` : **10 requetes / 15 minutes**.
+- Global API (apres verification `X-API-Key`, par adresse IP) : **300 requetes / minute** ;
+- Routes authentifiees `/me` et `/me/albums` (par utilisateur JWT) : **120 requetes / minute** ;
+- `POST /signup` : **5 tentatives / 15 minutes** par couple `(IP, login)` (avec plafond reseau de **50 tentatives / 15 minutes** par IP) ;
+- `POST /signin` : **10 tentatives / 15 minutes** par couple `(IP, login)` (avec plafond reseau de **100 tentatives / 15 minutes** par IP) ;
+- `PATCH /me` et `DELETE /me` : **10 requetes / 15 minutes** par utilisateur JWT.
 
 ### Reponses d'erreur courantes
 
