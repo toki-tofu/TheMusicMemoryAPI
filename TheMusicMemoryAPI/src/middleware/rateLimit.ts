@@ -1,12 +1,15 @@
 import { env } from "cloudflare:workers";
+import { createHash } from "node:crypto";
 import type { Request, RequestHandler } from "express";
-import { normalizeClientIp } from "../utils/validation";
+import type { Request as AuthRequest } from "express-jwt";
+import { isPlainObject, normalizeClientIp } from "../utils/validation";
 
 export interface RateLimiterOptions {
   prefix: string;
   windowMs: number;
   maxRequests: number;
   message?: string;
+  keyGenerator?: (req: Request) => string;
 }
 
 interface RateLimitRow {
@@ -35,12 +38,49 @@ const CLEANUP_EXPIRED_SQL = `DELETE FROM "RateLimit" WHERE "resetAt" <= ?1`;
 
 let lastCleanupAt = 0;
 
-function resolveClientIp(req: Request): string {
+export function resolveClientIp(req: Request): string {
   return (
     normalizeClientIp(req.get("cf-connecting-ip")) ??
     normalizeClientIp(req.ip) ??
     "unknown"
   );
+}
+
+/**
+ * Keys rate limits by normalized IP + hashed login so one person's attempts do not block others on a shared IP.
+ */
+export function resolveIpAndLoginKey(req: Request): string {
+  const clientIp = resolveClientIp(req);
+  const rawLogin = isPlainObject(req.body) ? req.body.login : undefined;
+  if (typeof rawLogin !== "string") {
+    return `${clientIp}:invalid`;
+  }
+
+  const normalizedLogin = rawLogin.trim().toLowerCase();
+  if (normalizedLogin.length === 0) {
+    return `${clientIp}:invalid`;
+  }
+
+  const loginHash = createHash("sha256")
+    .update(normalizedLogin)
+    .digest("hex")
+    .slice(0, 32);
+  return `${clientIp}:login:${loginHash}`;
+}
+
+/**
+ * Keys rate limits by the authenticated JWT user ID when available, falling back to client IP.
+ */
+export function resolveUserOrIpKey(req: Request): string {
+  const authUser = (req as AuthRequest).auth as { id?: unknown } | undefined;
+  if (
+    typeof authUser?.id === "number" &&
+    Number.isInteger(authUser.id) &&
+    authUser.id > 0
+  ) {
+    return `user:${authUser.id}`;
+  }
+  return `ip:${resolveClientIp(req)}`;
 }
 
 async function cleanupExpiredWindows(now: number): Promise<void> {
@@ -57,14 +97,15 @@ async function cleanupExpiredWindows(now: number): Promise<void> {
 }
 
 /**
- * Creates a Cloudflare D1-backed rate limiting middleware keyed by normalized client IP.
+ * Creates a Cloudflare D1-backed rate limiting middleware.
  */
 export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
+  const getKey = options.keyGenerator ?? resolveClientIp;
+
   return async (req, res, next) => {
     const now = Date.now();
     const nextResetAt = now + options.windowMs;
-    const clientIp = resolveClientIp(req);
-    const bucketKey = `${options.prefix}:${clientIp}`;
+    const bucketKey = `${options.prefix}:${getKey(req)}`;
 
     const row = await env.DB.prepare(UPSERT_RATE_LIMIT_SQL)
       .bind(bucketKey, nextResetAt, now)
