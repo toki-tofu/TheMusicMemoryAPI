@@ -40,7 +40,7 @@ function bytesToHex(bytes: Uint8Array): string {
 function parseMasterKeyBytes(encryptionKey: string | undefined): Uint8Array<ArrayBuffer> {
   const trimmed = encryptionKey?.trim();
   if (!trimmed) {
-    throw new Error("ENCRYPTION_KEY is not configured");
+    throw new Error("ENCRYPTION_KEY n'est pas configurée");
   }
 
   if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
@@ -53,10 +53,10 @@ function parseMasterKeyBytes(encryptionKey: string | undefined): Uint8Array<Arra
       return decoded;
     }
   } catch {
-    // Fall through to validation error below.
+    // Laisse passer vers l'erreur de validation ci-dessous.
   }
 
-  throw new Error("ENCRYPTION_KEY must be a 32-byte key encoded in base64 or hex");
+  throw new Error("ENCRYPTION_KEY doit être une clé de 32 octets encodée en base64 ou en hexadécimal");
 }
 
 async function importMasterKey(encryptionKey: string | undefined): Promise<CryptoKey> {
@@ -97,7 +97,7 @@ async function deriveHmacKey(encryptionKey: string | undefined): Promise<CryptoK
 }
 
 /**
- * Encrypts a sensitive UTF-8 string using AES-256-GCM with a random 12-byte IV.
+ * Chiffre une chaîne UTF-8 sensible avec AES-256-GCM et un vecteur d'initialisation (IV) aléatoire de 12 octets.
  */
 export async function encryptSensitiveValue(
   plaintext: string,
@@ -117,7 +117,7 @@ export async function encryptSensitiveValue(
 }
 
 /**
- * Decrypts a value previously produced by encryptSensitiveValue.
+ * Déchiffre une valeur précédemment produite par encryptSensitiveValue.
  */
 export async function decryptSensitiveValue(
   encryptedValue: string,
@@ -125,12 +125,12 @@ export async function decryptSensitiveValue(
 ): Promise<string> {
   const parts = encryptedValue.split(":");
   if (parts.length !== 3 || parts[0] !== CIPHERTEXT_PREFIX) {
-    throw new Error("Invalid encrypted value format");
+    throw new Error("Format de valeur chiffrée invalide");
   }
 
   const iv = base64ToBytes(parts[1]);
   if (iv.byteLength !== IV_LENGTH_BYTES) {
-    throw new Error("Invalid IV length");
+    throw new Error("Longueur du vecteur d'initialisation (IV) invalide");
   }
 
   const ciphertext = base64ToBytes(parts[2]);
@@ -146,7 +146,7 @@ export async function decryptSensitiveValue(
 }
 
 /**
- * Computes a deterministic HMAC-SHA256 blind index hex digest for querying encrypted values.
+ * Calcule un condensat hexadécimal HMAC-SHA256 déterministe (index aveugle) pour rechercher des valeurs chiffrées.
  */
 export async function createLookupHash(
   value: string,

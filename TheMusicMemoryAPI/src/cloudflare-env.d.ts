@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
+// Déclaration des variables d'environnement et bindings disponibles dans le Worker Cloudflare.
 declare namespace Cloudflare {
   interface Env {
     APP_API_KEY: string;

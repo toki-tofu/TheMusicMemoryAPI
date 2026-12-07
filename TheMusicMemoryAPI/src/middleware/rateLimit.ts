@@ -47,7 +47,8 @@ export function resolveClientIp(req: Request): string {
 }
 
 /**
- * Keys rate limits by normalized IP + hashed login so one person's attempts do not block others on a shared IP.
+ * Génère une clé de limitation basée sur l'IP normalisée et l'identifiant haché,
+ * afin que les tentatives d'une personne ne bloquent pas les autres sur une IP partagée.
  */
 export function resolveIpAndLoginKey(req: Request): string {
   const clientIp = resolveClientIp(req);
@@ -69,7 +70,8 @@ export function resolveIpAndLoginKey(req: Request): string {
 }
 
 /**
- * Keys rate limits by the authenticated JWT user ID when available, falling back to client IP.
+ * Génère une clé de limitation basée sur l'ID utilisateur JWT authentifié si disponible,
+ * ou sur l'adresse IP du client par défaut.
  */
 export function resolveUserOrIpKey(req: Request): string {
   const authUser = (req as AuthRequest).auth as { id?: unknown } | undefined;
@@ -92,12 +94,12 @@ async function cleanupExpiredWindows(now: number): Promise<void> {
   try {
     await env.DB.prepare(CLEANUP_EXPIRED_SQL).bind(now).run();
   } catch {
-    // Cleanup failures should not block incoming requests.
+    // Les erreurs de nettoyage ne doivent pas bloquer les requêtes entrantes.
   }
 }
 
 /**
- * Creates a Cloudflare D1-backed rate limiting middleware.
+ * Crée un middleware de limitation de débit (rate limiting) adossé à Cloudflare D1.
  */
 export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
   const getKey = options.keyGenerator ?? resolveClientIp;
@@ -125,7 +127,7 @@ export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
     if (count > options.maxRequests) {
       res.setHeader("Retry-After", String(resetSeconds));
       return res.status(429).json({
-        message: options.message ?? "Too many requests, please try again later",
+        message: options.message ?? "Trop de requêtes, veuillez réessayer plus tard",
       });
     }
 

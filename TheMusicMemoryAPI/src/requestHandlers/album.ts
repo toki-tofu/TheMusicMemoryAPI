@@ -30,10 +30,10 @@ function authenticatedUserId(req: AuthRequest): number | null {
 }
 
 export async function getMyAlbums(req: AuthRequest, res: Response) {
-  // Ne retourne que les albums associes a l'utilisateur authentifie.
+  // Ne retourne que les albums associés à l'utilisateur authentifié.
   const userId = authenticatedUserId(req);
   if (userId === null) {
-    return res.status(401).json({ message: "Unauthenticated" });
+    return res.status(401).json({ message: "Non authentifié" });
   }
 
   const albums = await prisma.userAlbum.findMany({
@@ -46,14 +46,14 @@ export async function getMyAlbums(req: AuthRequest, res: Response) {
 }
 
 export async function saveAlbum(req: AuthRequest, res: Response) {
-  // Cree ou met a jour l'association utilisateur-album sans dupliquer l'album externe.
+  // Crée ou met à jour l'association utilisateur-album sans dupliquer l'album externe.
   const userId = authenticatedUserId(req);
   if (userId === null) {
-    return res.status(401).json({ message: "Unauthenticated" });
+    return res.status(401).json({ message: "Non authentifié" });
   }
 
   if (!isPlainObject(req.body)) {
-    return res.status(400).json({ message: "JSON object body is required" });
+    return res.status(400).json({ message: "Un objet JSON est requis dans le corps de la requête" });
   }
 
   const albumIdResult = validateAlbumId(req.body.albumId);
@@ -71,7 +71,7 @@ export async function saveAlbum(req: AuthRequest, res: Response) {
   }
 
   await prisma.externalAlbum.upsert({
-    // L'album externe est cree une seule fois; ses metadonnees ne sont pas copiees.
+    // L'album externe est créé une seule fois ; ses métadonnées ne sont pas copiées.
     where: { albumId: albumIdResult.value },
     create: { albumId: albumIdResult.value },
     update: {},
@@ -79,7 +79,7 @@ export async function saveAlbum(req: AuthRequest, res: Response) {
   });
 
   const album = await prisma.userAlbum.upsert({
-    // Cette cle composite empeche un utilisateur d'enregistrer deux fois le meme album.
+    // Cette clé composite empêche un utilisateur d'enregistrer deux fois le même album.
     where: {
       userId_albumId: {
         userId,
@@ -101,10 +101,10 @@ export async function saveAlbum(req: AuthRequest, res: Response) {
 }
 
 export async function rateAlbum(req: AuthRequest, res: Response) {
-  // Modifie la note uniquement si l'album appartient deja a cet utilisateur.
+  // Modifie la note uniquement si l'album appartient déjà à cet utilisateur.
   const userId = authenticatedUserId(req);
   if (userId === null) {
-    return res.status(401).json({ message: "Unauthenticated" });
+    return res.status(401).json({ message: "Non authentifié" });
   }
 
   const albumIdResult = validateAlbumId(req.params.albumId);
@@ -113,7 +113,7 @@ export async function rateAlbum(req: AuthRequest, res: Response) {
   }
 
   if (!isPlainObject(req.body)) {
-    return res.status(400).json({ message: "JSON object body is required" });
+    return res.status(400).json({ message: "Un objet JSON est requis dans le corps de la requête" });
   }
 
   const ratingResult = validateRating(req.body.rating);
@@ -137,17 +137,17 @@ export async function rateAlbum(req: AuthRequest, res: Response) {
       "code" in error &&
       error.code === "P2025"
     ) {
-      return res.status(404).json({ message: "Album not found in your library" });
+      return res.status(404).json({ message: "Album introuvable dans votre bibliothèque" });
     }
     throw error;
   }
 }
 
 export async function removeAlbum(req: AuthRequest, res: Response) {
-  // Retire uniquement l'association personnelle, pas l'album externe partage.
+  // Retire uniquement l'association personnelle, pas l'album externe partagé.
   const userId = authenticatedUserId(req);
   if (userId === null) {
-    return res.status(401).json({ message: "Unauthenticated" });
+    return res.status(401).json({ message: "Non authentifié" });
   }
 
   const albumIdResult = validateAlbumId(req.params.albumId);
@@ -170,7 +170,7 @@ export async function removeAlbum(req: AuthRequest, res: Response) {
       "code" in error &&
       error.code === "P2025"
     ) {
-      return res.status(404).json({ message: "Album not found in your library" });
+      return res.status(404).json({ message: "Album introuvable dans votre bibliothèque" });
     }
     throw error;
   }
