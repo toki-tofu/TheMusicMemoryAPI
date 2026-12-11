@@ -1,5 +1,3 @@
-APP_API_KEY="remplacer-par-une-cle-de-test-locale"
-JWT_SECRET="remplacer-par-un-long-secret-aleatoire"
+APP_API_KEY="replace-with-a-local-test-key"
+JWT_SECRET="replace-with-a-long-random-secret"
 CORS_ORIGIN="http://localhost:5173"
-# Optionnel : clé de 32 octets en base64 ou 64 caractères hexadécimaux pour le chiffrement applicatif
-# ENCRYPTION_KEY="remplacer-par-une-cle-32-octets-base64-ou-64-hex"

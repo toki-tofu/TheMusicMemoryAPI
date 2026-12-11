@@ -5,7 +5,7 @@ import type { Request as AuthRequest } from "express-jwt";
 import { prisma } from "../db";
 
 export const authenticate = [
-  // Vérifie la signature du jeton avant d'autoriser une route protégée.
+  // Verifie la signature du Jeton avant d'autoriser une route protegee.
   expressjwt({
     secret: env.JWT_SECRET,
     algorithms: ["HS256"],
@@ -14,7 +14,7 @@ export const authenticate = [
     // Le jeton contient l'identifiant interne; on confirme que l'utilisateur existe.
     const userId = Number(req.auth?.id);
     if (!Number.isInteger(userId)) {
-      return res.status(401).json({ message: "Jeton invalide" });
+      return res.status(401).json({ message: "Invalid token" });
     }
 
     const user = await prisma.user.findUnique({
@@ -26,7 +26,7 @@ export const authenticate = [
     });
 
     if (!user) {
-      return res.status(401).json({ message: "Jeton invalide" });
+      return res.status(401).json({ message: "Invalid token" });
     }
 
     req.auth = user;
