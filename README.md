@@ -7,7 +7,7 @@ d'albums personnelles.
 Le code de l'application se trouve dans [`TheMusicMemoryAPI/`](./TheMusicMemoryAPI/).
 Les commandes ci-dessous doivent etre lancees depuis ce dossier.
 
-Lien de notre site web reliée à ce projet https://github.com/toki-tofu/TheMusicMemory
+Lien de notre site web reliée à ce projet https://github.com/Lejo54/TheMusicMemory
 
 ## Routes
 
